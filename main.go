@@ -31,7 +31,9 @@ import (
 )
 
 var (
-	skopeoSyncOutputPattern = regexp.MustCompile(`Would have copied image.*?from="docker://(.*?)[@:](.*?)".*`)
+	// skopeo v1.22 logged through logrus and quoted the reference, v1.25 logs
+	// through slog and does not.
+	skopeoSyncOutputPattern = regexp.MustCompile(`Would have copied image.*? from="?docker://(.*?)[@:]([^"\s]+)`)
 	temporaryWorkingDir     = path.Join(os.TempDir(), "retagger")
 
 	flagFile             string
