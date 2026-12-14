@@ -50,11 +50,12 @@ jobs:
 
             # Skopeo sync exits with code 0 even of there were errors.
             # So let's make sure this test fails if there were some.
-            if grep -q "level=error" dry-run.log; then
+            # skopeo v1.22 logged `level=error`, v1.25 logs `ERROR`.
+            if grep -qE "level=error|(^| )ERROR " dry-run.log; then
                 echo -e "\033[0;31mERRORS OCCURRED\033[0m"
                 echo "Here is the gist only. Scroll up to see them in context."
                 echo ""
-                grep "level=error" dry-run.log
+                grep -E "level=error|(^| )ERROR " dry-run.log
                 exit 1
             fi
 

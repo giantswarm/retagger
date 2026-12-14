@@ -49,7 +49,15 @@ COPY --from=builder /build/retagger/retagger /usr/local/bin/retagger
 COPY --from=builder /build/docker/docker/docker /usr/local/bin/docker
 COPY --from=builder /build/cosign/cosign /usr/local/bin/cosign
 
-# Copy trust policies
+# Take the trust policy from the skopeo source the binary is built from. The
+# skopeo image moved its own policy.json out of /etc/containers after v1.22, and
+# without a policy skopeo copies nothing.
 COPY --from=skopeo /etc/containers /etc/containers
+COPY --from=builder /build/skopeo/default-policy.json /etc/containers/policy.json
+
+# Fail the build if skopeo cannot run a sync in this image. Needs no network.
+RUN printf '{}' > /tmp/empty.yaml && \
+    skopeo sync --dry-run --src yaml --dest dir /tmp/empty.yaml /tmp && \
+    rm /tmp/empty.yaml
 
 ENTRYPOINT ["retagger"]
