@@ -9,6 +9,13 @@ parameters:
       files), not only the tags this run copies: the one-off pass over tags mirrored before signing
       existed, and the repair of a run whose signing failed. Idempotent. Trigger a pipeline on main
       with this parameter set to true.
+  scheduled-workflow:
+    type: enum
+    enum: [none, build_retag_nightly, trivy_databases]
+    default: none
+    description: |
+      Set by the schedule triggers on the retagger-app pipeline to pick the workflow a scheduled
+      run starts. Every other pipeline leaves it at none and runs build_retag.
 
 jobs:
   validate:
@@ -898,25 +905,24 @@ build_and_retag: &build_and_retag
               - main
 
 workflows:
+  # A scheduled pipeline runs every workflow whose `when` holds, so each workflow is selected by
+  # the scheduled-workflow parameter its schedule trigger sets. pipeline.schedule.name is not
+  # available on GitHub App pipelines.
   build_retag:
+    when:
+      equal: [ none, << pipeline.parameters.scheduled-workflow >> ]
     <<: *build_and_retag
 
   # Runs nightly at 21:38 UTC
+  # (schedule trigger on retagger-app with scheduled-workflow=build_retag_nightly)
   build_retag_nightly:
-    triggers:
-      - schedule:
-          cron: "38 21 * * *"
-          filters:
-            branches:
-              only: main
+    when:
+      equal: [ build_retag_nightly, << pipeline.parameters.scheduled-workflow >> ]
     <<: *build_and_retag
 
   # Runs every 12 hours at 09:08 and 21:08 UTC
+  # (schedule trigger on retagger-app with scheduled-workflow=trivy_databases)
   trivy_databases:
-    triggers:
-      - schedule:
-          cron: "08 09,21 * * *"
-          filters:
-            branches:
-              only: main
+    when:
+      equal: [ trivy_databases, << pipeline.parameters.scheduled-workflow >> ]
     <<: *trivy_databases
