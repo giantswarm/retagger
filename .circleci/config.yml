@@ -596,8 +596,9 @@ jobs:
           name: Ping heartbeat
           environment:
             HEARTBEAT_NAME: retagger-cronjob
+          # Cronitor monitor; its grace period ends at 08:00 UTC so a missed run pages only during the day shift.
           command: |
-            curl -X GET https://api.opsgenie.com/v2/heartbeats/$HEARTBEAT_NAME/ping --header "Authorization: GenieKey ${OPSGENIE_HEARTBEAT_KEY}"
+            curl -fsS --retry 3 "https://cronitor.link/p/${CRONITOR_PING_KEY}/${HEARTBEAT_NAME}"
 
 # Define 'trivy_databases' workflow so we can reuse it.
 trivy_databases: &trivy_databases
