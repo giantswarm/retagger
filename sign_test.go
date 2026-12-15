@@ -88,6 +88,28 @@ func TestParseSkopeoSyncOutput(t *testing.T) {
 	}
 }
 
+// skopeo v1.25 logs through slog: no level= and msg= keys, and a value is only
+// quoted when it needs it, which an image reference does not.
+func TestParseSkopeoSyncOutputWithoutQuotes(t *testing.T) {
+	output := strings.Join([]string{
+		`2026/12/11 16:49:03 INFO Processing repo repo=kyverno/reports-server registry=ghcr.io`,
+		`2026/12/11 16:54:41 INFO Would have copied image ref 1/3 from=docker://ghcr.io/kyverno/reports-server:v0.1.6 to=docker://dry-run.invalid/reports-server:v0.1.6`,
+		`2026/12/11 16:54:41 INFO Would have copied image ref 2/3 from=docker://ghcr.io/kyverno/reports-server:v0.1.7 to=docker://dry-run.invalid/reports-server:v0.1.7`,
+		`2026/12/11 16:54:41 INFO Would have copied image ref 3/3 from=docker://quay.io/brancz/kube-rbac-proxy@sha256:0123abcd to=docker://dry-run.invalid/kube-rbac-proxy@sha256:0123abcd`,
+		`2026/12/11 16:54:41 INFO Would have synced 3 images from 2 sources`,
+	}, "\n")
+	got := parseSkopeoSyncOutput(output)
+	if len(got) != 2 {
+		t.Fatalf("got %d images, want 2: %v", len(got), got)
+	}
+	if tags := got["ghcr.io/kyverno/reports-server"]; len(tags) != 2 || tags[0] != "v0.1.6" || tags[1] != "v0.1.7" {
+		t.Errorf("reports-server tags = %v", tags)
+	}
+	if tags := got["quay.io/brancz/kube-rbac-proxy"]; len(tags) != 1 || tags[0] != "sha256:0123abcd" {
+		t.Errorf("kube-rbac-proxy tags = %v", tags)
+	}
+}
+
 func TestErrorPatterns(t *testing.T) {
 	transient := []string{
 		"Error: signing bundle: error signing bundle: stream error: stream ID 1; INTERNAL_ERROR; received from peer",
