@@ -6,6 +6,7 @@ ghcr.io:
       - "v3.9-amd64"
     kyverno/reports-server:
       - "v0.1.6"
+      - "v0.1.7"
     grafana/k6-operator:
       - "controller-v1.4.0"
   images-by-semver:
