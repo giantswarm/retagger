@@ -9,6 +9,13 @@ parameters:
       files), not only the tags this run copies: the one-off pass over tags mirrored before signing
       existed, and the repair of a run whose signing failed. Idempotent. Trigger a pipeline on main
       with this parameter set to true.
+  scheduled-workflow:
+    type: enum
+    enum: [none, build_retag_nightly, trivy_databases]
+    default: none
+    description: |
+      Set by the schedule triggers on the retagger-app pipeline to pick the workflow a scheduled
+      run starts. Every other pipeline leaves it at none and runs build_retag.
 
 jobs:
   validate:
@@ -32,7 +39,7 @@ jobs:
 
   validate-skopeo:
     docker:
-      - image: gsoci.azurecr.io/giantswarm/skopeo:v1.22.3
+      - image: gsoci.azurecr.io/giantswarm/skopeo:v1.25.1
     resource_class: small
     steps:
       - checkout
@@ -50,11 +57,12 @@ jobs:
 
             # Skopeo sync exits with code 0 even of there were errors.
             # So let's make sure this test fails if there were some.
-            if grep -q "level=error" dry-run.log; then
+            # skopeo v1.22 logged `level=error`, v1.25 logs `ERROR`.
+            if grep -qE "level=error|(^| )ERROR " dry-run.log; then
                 echo -e "\033[0;31mERRORS OCCURRED\033[0m"
                 echo "Here is the gist only. Scroll up to see them in context."
                 echo ""
-                grep "level=error" dry-run.log
+                grep -E "level=error|(^| )ERROR " dry-run.log
                 exit 1
             fi
 
@@ -595,8 +603,9 @@ jobs:
           name: Ping heartbeat
           environment:
             HEARTBEAT_NAME: retagger-cronjob
+          # Cronitor monitor; its grace period ends at 08:00 UTC so a missed run pages only during the day shift.
           command: |
-            curl -X GET https://api.opsgenie.com/v2/heartbeats/$HEARTBEAT_NAME/ping --header "Authorization: GenieKey ${OPSGENIE_HEARTBEAT_KEY}"
+            curl -fsS --retry 3 "https://cronitor.link/p/${CRONITOR_PING_KEY}/${HEARTBEAT_NAME}"
 
 # Define 'trivy_databases' workflow so we can reuse it.
 trivy_databases: &trivy_databases
@@ -896,25 +905,24 @@ build_and_retag: &build_and_retag
               - main
 
 workflows:
+  # A scheduled pipeline runs every workflow whose `when` holds, so each workflow is selected by
+  # the scheduled-workflow parameter its schedule trigger sets. pipeline.schedule.name is not
+  # available on GitHub App pipelines.
   build_retag:
+    when:
+      equal: [ none, << pipeline.parameters.scheduled-workflow >> ]
     <<: *build_and_retag
 
   # Runs nightly at 21:38 UTC
+  # (schedule trigger on retagger-app with scheduled-workflow=build_retag_nightly)
   build_retag_nightly:
-    triggers:
-      - schedule:
-          cron: "38 21 * * *"
-          filters:
-            branches:
-              only: main
+    when:
+      equal: [ build_retag_nightly, << pipeline.parameters.scheduled-workflow >> ]
     <<: *build_and_retag
 
   # Runs every 12 hours at 09:08 and 21:08 UTC
+  # (schedule trigger on retagger-app with scheduled-workflow=trivy_databases)
   trivy_databases:
-    triggers:
-      - schedule:
-          cron: "08 09,21 * * *"
-          filters:
-            branches:
-              only: main
+    when:
+      equal: [ trivy_databases, << pipeline.parameters.scheduled-workflow >> ]
     <<: *trivy_databases
