@@ -7,7 +7,7 @@ require (
 	github.com/google/go-containerregistry v0.22.1
 	github.com/sirupsen/logrus v1.10.2
 	github.com/spf13/pflag v1.1.0
-	golang.org/x/exp v0.0.0-20261217223541-e6460879a3b2
+	golang.org/x/exp v0.0.0-20261218190411-d2ce13eaf1d9
 	gopkg.in/yaml.v3 v3.0.1
 )
 
