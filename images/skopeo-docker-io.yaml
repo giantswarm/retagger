@@ -4,10 +4,12 @@ docker.io:
     alpine/socat:
       - "1.7.4.4"
     # The AWS CLI Agent Substrate's bundled snapshot store creates its bucket
-    # with, at the version the Substrate chart pins. Upstream publishes a tag
-    # every workday (500+ since this one), too many to mirror as a range.
+    # with, at the versions the Substrate charts pin: 2.17.0 on the 1.x lines,
+    # 2.38.5 on 2.x. Upstream publishes a tag every workday, too many to
+    # mirror as a range.
     amazon/aws-cli:
       - "2.17.0"
+      - "2.38.5"
     centos:
       - "8.1.1911"
     cibuilds/github:
